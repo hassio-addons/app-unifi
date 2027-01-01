@@ -39,7 +39,7 @@ bashio::log.error \
     "Service ${service} crashed with exit code ${exit_code}, stopping the app"
 
 # The first service that crashes decides the exit code of the app.
-if [[ "$(<"${CONTAINER_EXIT_CODE}")" -eq 0 ]]; then
+if [[ "$(< "${CONTAINER_EXIT_CODE}")" -eq 0 ]]; then
     echo "${exit_code}" > "${CONTAINER_EXIT_CODE}"
 fi
 /run/s6/basedir/bin/halt
