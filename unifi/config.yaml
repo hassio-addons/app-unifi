@@ -13,6 +13,7 @@ arch:
   - aarch64
   - amd64
 init: false
+timeout: 120
 backup: cold
 map:
   - backup:rw

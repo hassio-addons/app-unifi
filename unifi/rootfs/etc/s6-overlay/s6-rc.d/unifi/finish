@@ -2,26 +2,53 @@
 # shellcheck shell=bash
 # ==============================================================================
 # Home Assistant Community App: UniFi Network Application
-# Take down the S6 supervision tree when UniFi Network Application fails
+# Runs each time a service ends, and stops the app if the service crashed.
+#
+# Other apps use `/usr/libexec/s6-finish` of their base image. This is a copy
+# of it, as the older base image that this app needs doesn't have it.
+#
+# S6 runs this from the folder of the service, with these arguments:
+#   1: The exit code, or 256 if the service was killed by a signal.
+#   2: The number of that signal.
+#   3: The name of the service.
 # ==============================================================================
-exit_code_container=$(</run/s6-linux-init-container-results/exitcode)
-readonly exit_code_container
-readonly exit_code_service="${1}"
-readonly exit_code_signal="${2}"
-readonly service="UniFi Network Application"
+readonly CONTAINER_EXIT_CODE=/run/s6-linux-init-container-results/exitcode
 
-bashio::log.info \
-  "Service ${service} exited with code ${exit_code_service}" \
-  "(by signal ${exit_code_signal})"
+readonly exit_code="${1}"
+readonly signal="${2}"
+readonly service="${3}"
 
-if [[ "${exit_code_service}" -eq 256 ]]; then
-  if [[ "${exit_code_container}" -eq 0 ]]; then
-    echo $((128 + exit_code_signal)) > /run/s6-linux-init-container-results/exitcode
-  fi
-  [[ "${exit_code_signal}" -eq 15 ]] && exec /run/s6/basedir/bin/halt
-elif [[ "${exit_code_service}" -ne 0 ]]; then
-  if [[ "${exit_code_container}" -eq 0 ]]; then
-    echo "${exit_code_service}" > /run/s6-linux-init-container-results/exitcode
-  fi
-  exec /run/s6/basedir/bin/halt
+# It was asked to stop, so however it ended: that's not a failure.
+if [[ "$(s6-svstat -o wantedup .)" == "false" ]]; then
+    bashio::log.info "Service ${service} stopped"
+    exit 0
 fi
+
+# S6 starts it again in these cases.
+if [[ "${exit_code}" -eq 256 ]]; then
+    bashio::log.warning \
+        "Service ${service} was killed by signal ${signal}, restarting it"
+    exit 0
+fi
+if [[ "${exit_code}" -eq 0 ]]; then
+    bashio::log.warning "Service ${service} ended, restarting it"
+    exit 0
+fi
+
+bashio::log.error \
+    "Service ${service} crashed with exit code ${exit_code}, stopping the app"
+
+# The first service that crashes decides the exit code of the app.
+if [[ "$(< "${CONTAINER_EXIT_CODE}")" -eq 0 ]]; then
+    echo "${exit_code}" > "${CONTAINER_EXIT_CODE}"
+fi
+/run/s6/basedir/bin/halt
+
+# The old way to define services (`/etc/services.d`) can't handle the below.
+if [[ "$(pwd -P)" == "/run/s6/legacy-services/"* ]]; then
+    exit 0
+fi
+
+# While the app is still starting, S6 only stops it if a service tells it can't
+# be started at all. That is what this exit code means.
+exit 125

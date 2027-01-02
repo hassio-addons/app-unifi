@@ -1,0 +1,32 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Home Assistant Community App: UniFi Network Application
+# Stops the MongoDB database, after the UniFi Network Application has ended.
+#
+# UniFi starts its own database, but leaves it running when it ends. S6 would
+# kill it a few seconds later, also if it's still writing its data to disk.
+# ==============================================================================
+
+# Stay below the `timeout` in the configuration of the app, as UniFi itself
+# needs some of that time as well.
+readonly MAX_WAIT=90
+
+if ! pgrep -x mongod > /dev/null; then
+    bashio::exit.ok
+fi
+
+bashio::log.info 'Stopping the UniFi database...'
+
+SECONDS=0
+# Asking it more than once does no harm.
+while pkill -x mongod; do
+    if ((SECONDS >= MAX_WAIT)); then
+        bashio::log.warning \
+            "The UniFi database did not stop within ${MAX_WAIT} seconds"
+        bashio::exit.ok
+    fi
+    sleep 0.5
+done
+
+bashio::log.info 'The UniFi database stopped'

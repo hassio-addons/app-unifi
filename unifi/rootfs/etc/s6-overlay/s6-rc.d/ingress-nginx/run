@@ -34,7 +34,7 @@ if [ "${#ingress_literals[@]}" -eq 0 ]; then
         "Ingress canary: no sub_filter rules found in ${PROXY_CONF}; base-path rewrites cannot be verified."
 fi
 for literal in "${ingress_literals[@]}"; do
-    if ! grep -rqF "${literal}" "${WEBAPP}" 2>/dev/null; then
+    if ! grep -rqF "${literal}" "${WEBAPP}" 2> /dev/null; then
         bashio::log.warning \
             "Ingress canary: rewrite target not found in UniFi bundles -> [${literal}]." \
             "The sidebar UI may render incorrectly; ingress-proxy.conf needs updating for this UniFi version."
