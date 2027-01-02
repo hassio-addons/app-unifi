@@ -21,7 +21,7 @@ bashio::log.info 'Stopping the UniFi database...'
 SECONDS=0
 # Asking it more than once does no harm.
 while pkill -x mongod; do
-    if (( SECONDS >= MAX_WAIT )); then
+    if ((SECONDS >= MAX_WAIT)); then
         bashio::log.warning \
             "The UniFi database did not stop within ${MAX_WAIT} seconds"
         bashio::exit.ok
